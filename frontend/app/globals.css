@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  ::selection {
+    @apply bg-primary-500/35 text-ink;
+  }
+
+  /* Focus ring: visible, consistent, never removed. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary-400 ring-offset-2 ring-offset-canvas;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-surface-border;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-ink-faint;
+  }
+}
+
+@layer components {
+  /* Frosted app panel used across the dashboard. */
+  .panel {
+    @apply rounded-xl2 border border-surface-border bg-surface/70 shadow-card backdrop-blur-sm;
+  }
+
+  .panel-raised {
+    @apply rounded-xl2 border border-surface-border bg-canvas-overlay shadow-card;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-ink-muted;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-surface-border bg-canvas-raised px-3.5 py-2.5 text-[0.95rem] text-ink
+      placeholder:text-ink-faint transition-colors
+      focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/25;
+  }
+
+  .field-error {
+    @apply border-danger/70 focus:border-danger focus:ring-danger/25;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold
+      transition-all duration-150 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary-500 text-white shadow-glow hover:bg-primary-400 active:bg-primary-600;
+  }
+
+  .btn-secondary {
+    @apply btn border border-surface-border bg-surface text-ink hover:border-ink-faint hover:bg-surface-hover;
+  }
+
+  .btn-ghost {
+    @apply btn text-ink-muted hover:bg-surface-hover hover:text-ink;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden rounded-lg bg-surface;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/5 to-transparent;
+  }
+}

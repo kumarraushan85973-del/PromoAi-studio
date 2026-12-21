@@ -1,0 +1,17 @@
+# PromoAI Studio - AI engine service
+#
+# Phase 1 responsibility: an honest, running FastAPI service that reports which AI
+# backends exist on this machine. It performs NO generation in Phase 1.
+#
+# Requires Python 3.11 or 3.12 (see documentation/phase-0). Install with:
+#   python -m venv .venv
+#   .venv\Scripts\pip install -r requirements.txt
+#   .venv\Scripts\uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+fastapi==0.121.2
+uvicorn[standard]==0.40.0
+pydantic==2.12.4
+pydantic-settings==2.13.0
+httpx==0.29.0
+psutil==7.2.1
+python-multipart==0.0.20

@@ -1,0 +1,19 @@
+{
+  "name": "@promoai/video-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FFmpeg/FFprobe media operations for PromoAI Studio",
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "doctor": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@promoai/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,350 @@
+// PromoAI Studio - PostgreSQL schema
+// Phase 1: foundation models. Later phases extend these tables without renaming them.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum ProjectStatus {
+  DRAFT
+  ANALYZING
+  ANALYZED
+  SCRIPT_GENERATED
+  STORYBOARD_READY
+  PRODUCING
+  COMPLETED
+  FAILED
+  ARCHIVED
+}
+
+enum InputSourceType {
+  GITHUB
+  ZIP
+  PDF
+  DOCX
+  TEXT
+  MARKDOWN
+  DESCRIPTION
+}
+
+enum AnalysisStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  NOT_CONFIGURED
+}
+
+enum AvatarStatus {
+  AVAILABLE
+  PROCESSING
+  UNAVAILABLE
+}
+
+enum AvatarGender {
+  MALE
+  FEMALE
+  NONBINARY
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+  NOT_CONFIGURED
+}
+
+enum AspectRatio {
+  RATIO_16_9
+  RATIO_9_16
+  RATIO_1_1
+  RATIO_4_5
+}
+
+// ---------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  passwordHash  String
+  name          String
+  role          UserRole  @default(USER)
+  avatarUrl     String?
+  settings      Json?
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  projects      Project[]
+  avatars       AIAvatar[]
+  videoJobs     VideoJob[]
+  uploadedFiles UploadedFile[]
+
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Project {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @db.Uuid
+  name         String
+  description  String?
+  status       ProjectStatus @default(DRAFT)
+  sourceType   InputSourceType?
+  thumbnailUrl String?
+  deletedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  files            UploadedFile[]
+  analyses         ProjectAnalysis[]
+  scripts          MarketingScript[]
+  storyboards      Storyboard[]
+  narrations       Narration[]
+  videoJobs        VideoJob[]
+  generatedVideos  GeneratedVideo[]
+
+  @@index([userId, updatedAt])
+  @@index([userId, status])
+  @@index([deletedAt])
+  @@map("projects")
+}
+
+model UploadedFile {
+  id           String          @id @default(uuid()) @db.Uuid
+  projectId    String?         @db.Uuid
+  userId       String          @db.Uuid
+  originalName String
+  storedPath   String
+  mimeType     String
+  sizeBytes    Int
+  checksum     String?
+  sourceType   InputSourceType
+  createdAt    DateTime        @default(now())
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyses ProjectAnalysis[]
+
+  @@index([projectId, createdAt])
+  @@index([userId])
+  @@index([checksum])
+  @@map("uploaded_files")
+}
+
+model ProjectAnalysis {
+  id             String         @id @default(uuid()) @db.Uuid
+  projectId      String         @db.Uuid
+  uploadedFileId String?        @db.Uuid
+  sourceType     InputSourceType
+  status         AnalysisStatus @default(PENDING)
+  // Full structured ProjectUnderstandingReport (Phase 2). Null until real analysis runs.
+  report         Json?
+  summary        String?
+  model          String?
+  provider       String?
+  errorMessage   String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploadedFile UploadedFile? @relation(fields: [uploadedFileId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt])
+  @@index([status])
+  @@map("project_analyses")
+}
+
+model MarketingScript {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  version     Int      @default(1)
+  title       String
+  fullText    String
+  // ScriptConfig captured at generation time (duration, tone, platform, aspect ratio...)
+  config      Json
+  // Structured body: hook / body / callToAction
+  sections    Json?
+  language    String   @default("en")
+  durationSeconds Int?
+  provider    String?
+  model       String?
+  isApproved  Boolean  @default(false)
+  approvedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  storyboards Storyboard[]
+
+  @@unique([projectId, version])
+  @@index([projectId, createdAt])
+  @@map("marketing_scripts")
+}
+
+model Storyboard {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @db.Uuid
+  scriptId  String   @db.Uuid
+  version   Int      @default(1)
+  title     String?
+  // Array of ScenePlan objects (Phase 3)
+  scenes    Json
+  totalDurationSeconds Int?
+  // Video generation MUST NOT start until this is true (Phase 3 gate)
+  isApproved Boolean @default(false)
+  approvedAt DateTime?
+  provider   String?
+  model      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  project  Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  script   MarketingScript @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  videoJobs VideoJob[]
+  narrations Narration[]
+
+  @@unique([scriptId, version])
+  @@index([projectId, createdAt])
+  @@index([isApproved])
+  @@map("storyboards")
+}
+
+/**
+ * Phase 4 - narration audio for a storyboard.
+ *
+ * `durationSeconds` is measured from the produced file with ffprobe, not estimated, so the
+ * renderer can trust it. A row only exists when real audio was written.
+ */
+model Narration {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  storyboardId String  @db.Uuid
+  version     Int      @default(1)
+  text        String
+  audioPath   String
+  format      String   @default("wav")
+  sampleRate  Int?
+  durationSeconds Float
+  voiceId     String
+  speed       Float    @default(1)
+  provider    String?
+  model       String?
+  createdAt   DateTime @default(now())
+
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  storyboard Storyboard @relation(fields: [storyboardId], references: [id], onDelete: Cascade)
+
+  @@unique([storyboardId, version])
+  @@index([projectId, createdAt])
+  @@map("narrations")
+}
+
+model AIAvatar {
+  id              String       @id @default(uuid()) @db.Uuid
+  userId          String       @db.Uuid
+  name            String
+  gender          AvatarGender
+  appearance      String
+  outfit          String
+  background      String
+  previewImageUrl String?
+  previewPath     String?
+  status          AvatarStatus @default(UNAVAILABLE)
+  // Explicit consent record required before any presenter image is animated (Phase 4)
+  consentConfirmed Boolean     @default(false)
+  consentRecordedAt DateTime?
+  provider        String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoJobs VideoJob[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("ai_avatars")
+}
+
+model VideoJob {
+  id            String      @id @default(uuid()) @db.Uuid
+  projectId     String      @db.Uuid
+  userId        String      @db.Uuid
+  storyboardId  String?     @db.Uuid
+  avatarId      String?     @db.Uuid
+  status        JobStatus   @default(QUEUED)
+  provider      String?
+  model         String?
+  // Real backend queue id (BullMQ job id / ComfyUI prompt id). Null if never submitted.
+  remoteJobId   String?
+  progress      Int         @default(0)
+  // Storyboard-derived render plan: scenes, voice, music, subtitles
+  params        Json?
+  errorCode     String?
+  errorMessage  String?
+  queuedAt      DateTime    @default(now())
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storyboard  Storyboard?  @relation(fields: [storyboardId], references: [id], onDelete: SetNull)
+  avatar      AIAvatar?    @relation(fields: [avatarId], references: [id], onDelete: SetNull)
+  generatedVideos GeneratedVideo[]
+
+  @@index([projectId, createdAt])
+  @@index([userId, status])
+  @@index([status])
+  @@map("video_jobs")
+}
+
+model GeneratedVideo {
+  id             String      @id @default(uuid()) @db.Uuid
+  projectId      String      @db.Uuid
+  videoJobId     String?     @db.Uuid
+  title          String
+  filePath       String
+  thumbnailPath  String?
+  mimeType       String      @default("video/mp4")
+  sizeBytes      BigInt
+  durationSeconds Float?
+  width          Int?
+  height         Int?
+  fps            Float?
+  aspectRatio    AspectRatio?
+  status         JobStatus   @default(QUEUED)
+  // ffprobe verification results (Phase 6 quality validation)
+  qualityReport  Json?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  videoJob VideoJob? @relation(fields: [videoJobId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt])
+  @@index([status])
+  @@map("generated_videos")
+}

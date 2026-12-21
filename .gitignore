@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build output
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Storage (user uploads and renders - never commit)
+storage/*
+!storage/.gitkeep
+!storage/README.md
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Database
+database/prisma/*.db
+database/prisma/migrations/dev.db*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

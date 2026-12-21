@@ -1,0 +1,48 @@
+# PromoAI Studio - containerised dependencies
+#
+# Only infrastructure lives here. The application runs on the host in development.
+#
+#   docker compose -f infrastructure/docker-compose.yml up -d
+#
+# If you use the project-local PostgreSQL cluster instead, do not start the postgres service
+# (it occupies port 5432; the local cluster uses 5433).
+
+name: promoai-studio
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: promoai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: promoai
+      POSTGRES_PASSWORD: promoai
+      POSTGRES_DB: promoai
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U promoai -d promoai']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: promoai-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data:
+  redis-data:
