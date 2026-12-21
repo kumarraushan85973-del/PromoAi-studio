@@ -40,6 +40,15 @@ venv/
 database/prisma/*.db
 database/prisma/migrations/dev.db*
 
+# Local PostgreSQL cluster created by start.bat (machine specific, hundreds of files)
+infrastructure/pgdata/
+
+# Local setup stamp written by scripts/launch.ps1
+.promoai-setup.json
+
+# Downloaded models (Piper voices and friends)
+storage/models/
+
 # OS / editor
 .DS_Store
 Thumbs.db

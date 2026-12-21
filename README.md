@@ -17,45 +17,93 @@ AI-generated footage needs a CUDA GPU and is reported as unavailable, never fake
 
 ---
 
-## Quick start (Windows, verified)
+## Quick start (Windows, one command)
 
 ```powershell
-# 1. Install dependencies
-npm install
-
-# 2. Get a database (creates a local PostgreSQL cluster on port 5433)
-winget install --id PostgreSQL.PostgreSQL.16 --exact
-powershell -ExecutionPolicy Bypass -File infrastructure/setup-local-postgres.ps1
-
-# 3. Configure
-#    start.bat creates these from the .example templates automatically, on port 5433
-#    with a randomised JWT_SECRET. Only run these copies if you want the defaults as-is.
-copy backend\.env.example backend\.env      # then set DATABASE_URL to port 5433
-copy database\.env.example database\.env
-copy frontend\.env.example frontend\.env.local
-
-# 4. Create the schema and (optionally) seed a demo account
-npm run db:generate
-npm run db:migrate
-npm run db:seed
-
-# 5. Check everything is wired
-npm run check:env
-
-# 6. Run backend (:4000) + frontend (:3000) + AI engine (:8000)
-npm run dev
+git clone https://github.com/kumarraushan85973-del/PromoAi-studio.git
+cd PromoAi-studio
+start.bat
 ```
 
-Open <http://localhost:3000>.
+Double-clicking `start.bat` does the same thing. On a laptop that has nothing installed
+yet it downloads and configures everything **before** starting:
+
+| What | How | Note |
+|---|---|---|
+| Node.js LTS | `winget install OpenJS.NodeJS.LTS` | only if missing or older than 20.19 |
+| PostgreSQL 16 | `winget install PostgreSQL.PostgreSQL.16` | Windows shows a UAC prompt |
+| Python 3.12 | `winget install Python.Python.3.12` | runs the AI engine on :8000 |
+| FFmpeg | `winget install Gyan.FFmpeg` | rendering and quality checks |
+| npm packages + Prisma client | `npm ci`, `prisma generate` | |
+| local PostgreSQL cluster | `infrastructure/pgdata`, port 5433 | disposable, git-ignored |
+| schema + demo account | `prisma migrate deploy`, `db:seed` | `demo@promoai.studio` / `PromoAI2025!` |
+| AI engine virtualenv, Piper narration | `pip install -r requirements.txt`, `piper-tts`, one voice | narration works out of the box |
+| Ollama + `qwen2.5:3b` | `winget install Ollama.Ollama`, `ollama pull` | asked once, about 2.5 GB |
+
+Then it starts all three services and opens <http://localhost:3000>.
+
+The second run does none of that again: `.promoai-setup.json` records what is already
+installed, so a normal start goes straight to the services in a couple of seconds.
+
+### Options
+
+| Flag | Effect |
+|---|---|
+| `--setup` | redo the setup, including downloads and migrations |
+| `--setup-only` | install and configure, do not start the servers |
+| `--no-ai` | skip the Python AI engine (`:8000`) |
+| `--no-voice` | skip Piper narration (no voice track) |
+| `--no-llm` | skip Ollama and the language model (no text generation) |
+| `--no-browser` | do not open the browser when the app is up |
+| `--no-install` | never install system tools, only report what is missing |
+| `--force` | reinstall the npm and pip packages |
+| `--yes` | accept every optional download |
+| `--help` | list the flags |
+
+### Requirements
+
+- Windows 10 1809+ or Windows 11, with `winget` (App Installer) available
+- About 6 GB free disk; the optional language model is 2.5 GB of that
+- 8 GB RAM recommended
+- Internet access for the first run
+
+### Starting by hand (any OS)
+
+`start.bat` only automates these steps; you can run them yourself if you prefer:
+
+```powershell
+npm ci                          # dependencies
+npm run db:generate             # Prisma client
+copy backend\.env.example backend\.env          # then set DATABASE_URL to port 5433
+copy database\.env.example database\.env
+copy frontend\.env.example frontend\.env.local
+powershell -ExecutionPolicy Bypass -File infrastructure/setup-local-postgres.ps1
+npm run db:deploy --workspace @promoai/database # migrations
+npm run db:seed                                 # demo account
+npm run setup:ai                                # Python virtualenv for the AI engine
+npm run check:env                               # what is wired, what is missing
+npm run dev                                     # backend :4000, frontend :3000, AI :8000
+```
+
+On macOS or Linux, install Node.js 20.19+, PostgreSQL 16 and FFmpeg with your package
+manager, then run everything from `npm run db:generate` onward. Only the Windows cluster
+bootstrap is PowerShell; Docker works everywhere:
+`docker compose -f infrastructure/docker-compose.yml up -d postgres`.
 
 Seeded demo account: `demo@promoai.studio` / `PromoAI2025!`
 
-### Optional: the Python AI engine
+### Optional pieces, and how they fail
 
-```powershell
-# Requires Python 3.11 or 3.12 (3.15 works for the web layer but not for ML libraries)
-npm run setup:ai
-```
+Nothing here is mandatory, and nothing pretends to work when it does not:
+
+- **Ollama + a language model** (`LLM_MODEL=qwen2.5:3b` in `backend/.env`): needed for
+  project analysis, marketing scripts and storyboards. Without it those endpoints return
+  `not_configured` with the command that fixes it. `start.bat` offers to install it.
+- **Piper narration**: installed into `ai-engine/.venv`, voice downloaded to
+  `storage/models/piper`, and `TTS_PYTHON_PATH` pointed at that interpreter. If the voice
+  is missing the render simply has no audio track, and the quality report says so.
+- **CUDA-only engines** (presenter animation, AI-generated footage): reported as
+  unavailable on a laptop without an NVIDIA GPU. Never faked.
 
 ## What works right now
 
@@ -105,6 +153,7 @@ Full details: [`documentation/phase-1/ARCHITECTURE.md`](./documentation/phase-1/
 | Document | Contents |
 |---|---|
 | [Installation guide](./documentation/phase-1/INSTALLATION.md) | Prerequisites, setup, troubleshooting |
+| [Publishing on GitHub](./documentation/GITHUB-PUBLISH.md) | What is never committed, clean clone test, CI |
 | [Architecture](./documentation/phase-1/ARCHITECTURE.md) | Layers, request flow, adapter design |
 | [API reference](./documentation/phase-1/API.md) | Every endpoint, request and response |
 | [Database schema](./documentation/phase-1/DATABASE.md) | Models, relations, indexes |

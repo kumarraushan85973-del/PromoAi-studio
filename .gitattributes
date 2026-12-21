@@ -1,0 +1,24 @@
+# Keep Windows scripts in CRLF; a .bat with LF line endings misbehaves in cmd.exe.
+*.bat           text eol=crlf
+*.cmd           text eol=crlf
+*.ps1           text eol=crlf
+
+# Shell and Node scripts stay LF so they also run on macOS and Linux.
+*.sh            text eol=lf
+*.mjs           text eol=lf
+*.js            text eol=lf
+*.ts            text eol=lf
+*.json          text eol=lf
+*.md            text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+*.sql           text eol=lf
+
+# Binary assets
+*.png           binary
+*.jpg           binary
+*.jpeg          binary
+*.gif           binary
+*.ico           binary
+*.mp4           binary
+*.onnx          binary

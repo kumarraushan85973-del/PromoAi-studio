@@ -17,6 +17,7 @@
     "dev:backend": "npm run dev --workspace @promoai/backend",
     "dev:frontend": "npm run dev --workspace @promoai/frontend",
     "setup:db": "powershell -ExecutionPolicy Bypass -File infrastructure/setup-local-postgres.ps1",
+    "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/launch.ps1 -SetupOnly",
     "setup:ai": "python -m venv ai-engine/.venv && ai-engine/.venv/Scripts/python -m pip install -r ai-engine/requirements.txt",
     "build": "npm run build --workspace @promoai/shared && npm run build --workspace @promoai/database && npm run build --workspace @promoai/backend && npm run build --workspace @promoai/frontend",
     "build:shared": "npm run build --workspace @promoai/shared",

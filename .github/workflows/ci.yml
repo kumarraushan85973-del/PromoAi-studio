@@ -1,0 +1,42 @@
+name: CI
+
+# Proves on every push that a clean checkout installs, typechecks and builds.
+# Nothing here needs a database, a local .env or any secret: the Prisma client is
+# generated from the schema and the build never opens a connection.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Typecheck and build (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    env:
+      # Only used so the Prisma CLI has a value to read; no server is contacted.
+      DATABASE_URL: postgresql://promoai:promoai@127.0.0.1:5432/promoai?schema=public
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Prisma client
+        run: npm run db:generate
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
